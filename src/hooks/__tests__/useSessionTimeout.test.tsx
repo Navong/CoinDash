@@ -21,7 +21,7 @@ describe('useSessionTimeout', () => {
   });
 
   it('calls signOut after timeout with no activity', async () => {
-    const { result } = renderHook(() => useSessionTimeout(1000)); // 1s timeout
+    renderHook(() => useSessionTimeout(1000)); // 1s timeout
 
     // Advance time beyond timeout
     await act(async () => {
