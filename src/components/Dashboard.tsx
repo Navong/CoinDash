@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import { useAuth, SignInButton } from '@clerk/clerk-react';
 import { clerkAppearance } from '../config/clerkAppearance';
 import { fetchCoins } from '../api/cryptoApi';
@@ -8,7 +9,7 @@ import { useStore } from '../store/useStore';
 import { Button } from './Button';
 import { CoinImage } from './CoinImage';
 import type { Coin } from '../types';
-import { Star, TrendingUp, TrendingDown, Search, Zap, Globe, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Star, TrendingUp, TrendingDown, Search, Zap, Globe, Loader2 } from 'lucide-react';
 
 interface CoinRowProps {
   coin: Coin;
@@ -209,74 +210,40 @@ const CoinRow: React.FC<CoinRowProps> = memo(({ coin, watchlist, onWatchlistTogg
 
 CoinRow.displayName = 'CoinRow';
 
-interface PaginationProps {
-  currentPage: number;
-  totalPages: number;
-  onPageChange: (page: number) => void;
+interface LoadMoreButtonProps {
+  onLoadMore: () => void;
+  isLoading: boolean;
+  hasMore: boolean;
 }
 
-const Pagination: React.FC<PaginationProps> = ({ currentPage, totalPages, onPageChange }) => {
-  const getPages = () => {
-    // Basic logic to match the UI style: 1 2 3 4 5 ... totalPages
-    // Adjust based on current page if needed, but the screenshot shows a simple start sequence
-    const pages: (number | string)[] = [];
-    if (totalPages <= 7) {
-      for (let i = 1; i <= totalPages; i++) pages.push(i);
-    } else {
-      if (currentPage < 5) {
-        pages.push(1, 2, 3, 4, 5, '...', totalPages);
-      } else if (currentPage >= totalPages - 3) {
-        pages.push(1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
-      } else {
-        pages.push(1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages);
-      }
-    }
-    return pages;
-  };
+const LoadMoreButton: React.FC<LoadMoreButtonProps> = ({ onLoadMore, isLoading, hasMore }) => {
+  if (!hasMore) {
+    return (
+      <div className="text-center py-8">
+        <p className="text-sm text-gray-500 dark:text-gray-400">No more coins to load</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex items-center justify-center gap-1 sm:gap-2 mt-10 mb-6 px-2">
-      <button
-        disabled={currentPage === 1}
-        onClick={() => onPageChange(currentPage - 1)}
-        className="p-2 sm:p-2.5 text-gray-400 hover:text-indigo-600 disabled:opacity-30 disabled:hover:text-gray-400 transition-colors touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
-        aria-label="Previous page"
+    <div className="flex justify-center mt-8 mb-6">
+      <motion.button
+        onClick={onLoadMore}
+        disabled={isLoading}
+        whileHover={{ y: -1 }}
+        whileTap={{ scale: 0.98 }}
+        className="flex items-center gap-2 px-6 py-3 bg-violet-50 dark:bg-violet-950/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-sm font-semibold shadow-sm hover:shadow-md transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 border border-violet-100 dark:border-violet-900/50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-sm"
+        aria-label="Load more coins"
       >
-        <ChevronLeft size={20} />
-      </button>
-
-      <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto max-w-[calc(100vw-120px)] sm:max-w-none">
-        {getPages().map((page, idx) => (
-          <React.Fragment key={idx}>
-            {page === '...' ? (
-              <span className="px-2 sm:px-3 py-1 text-gray-400 text-sm">...</span>
-            ) : (
-              <button
-                onClick={() => onPageChange(page as number)}
-                className={`
-                  min-w-[44px] sm:min-w-[40px] h-11 sm:h-10 flex items-center justify-center text-sm font-bold rounded-xl transition-all touch-manipulation
-                  ${currentPage === page
-                    ? 'bg-[#eefed0] text-[#3f6212] dark:bg-[#d9f99d]/20 dark:text-[#bef264]'
-                    : 'text-gray-900 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700'
-                  }
-                `}
-                aria-label={`Go to page ${page}`}
-              >
-                {page}
-              </button>
-            )}
-          </React.Fragment>
-        ))}
-      </div>
-
-      <button
-        disabled={currentPage === totalPages}
-        onClick={() => onPageChange(currentPage + 1)}
-        className="p-2 sm:p-2.5 text-gray-400 hover:text-indigo-600 disabled:opacity-30 disabled:hover:text-gray-400 transition-colors touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
-        aria-label="Next page"
-      >
-        <ChevronRight size={20} />
-      </button>
+        {isLoading ? (
+          <>
+            <Loader2 className="w-5 h-5 animate-spin text-indigo-600 dark:text-indigo-400" />
+            <span>Loading...</span>
+          </>
+        ) : (
+          <span>Load More</span>
+        )}
+      </motion.button>
     </div>
   );
 };
@@ -284,23 +251,46 @@ const Pagination: React.FC<PaginationProps> = ({ currentPage, totalPages, onPage
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
+  const [allCoins, setAllCoins] = useState<Coin[]>([]);
   const [search, setSearch] = useState('');
   const itemsPerPage = 15;
-  // CryptoCompare top list usually has hundreds of items.
-  // We'll set a reasonable limit to match the screenshot's '192' pages if possible.
-  const totalPages = 133; // Approx 2000 / 15
+  const maxPages = 133; // Approx 2000 / 15
 
   const { isSignedIn } = useAuth();
   const { watchlist, addToWatchlist, removeFromWatchlist } = useStore();
 
-  const { data: coins, isLoading, isError } = useQuery<Coin[]>({
+  const { data: newCoins, isLoading, isError, isFetching } = useQuery<Coin[]>({
     queryKey: ['coins', page],
     queryFn: () => fetchCoins(page, itemsPerPage),
     staleTime: 1000 * 60 * 5, // 5 minutes - matches localStorage cache TTL
     gcTime: 1000 * 60 * 30, // Keep in memory for 30 minutes
-    placeholderData: (previousData) => previousData,
     retry: 3
   });
+
+  // Accumulate coins when new data is fetched
+  useEffect(() => {
+    if (newCoins) {
+      if (page === 1) {
+        // First page: replace all coins
+        setAllCoins(newCoins);
+      } else {
+        // Subsequent pages: append new coins (avoid duplicates)
+        setAllCoins(prev => {
+          const existingIds = new Set(prev.map(c => c.id));
+          const uniqueNewCoins = newCoins.filter(c => !existingIds.has(c.id));
+          return [...prev, ...uniqueNewCoins];
+        });
+      }
+    }
+  }, [newCoins, page]);
+
+  const handleLoadMore = () => {
+    if (page < maxPages && !isLoading && !isFetching) {
+      setPage(prev => prev + 1);
+    }
+  };
+
+  const hasMore = page < maxPages;
 
   const handleWatchlistToggle = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
@@ -314,12 +304,12 @@ export const Dashboard: React.FC = () => {
     }
   };
 
-  const filteredCoins = coins?.filter(c => {
+  const filteredCoins = allCoins.filter(c => {
     return c.name.toLowerCase().includes(search.toLowerCase()) ||
       c.symbol.toLowerCase().includes(search.toLowerCase());
   });
 
-  if (isLoading && !coins) {
+  if (isLoading && allCoins.length === 0) {
     return (
       <div className="space-y-4">
         {[...Array(10)].map((_, i) => (
@@ -366,7 +356,7 @@ export const Dashboard: React.FC = () => {
 
       {/* Mobile Card View */}
       <div className="md:hidden space-y-3">
-        {filteredCoins && filteredCoins.length > 0 ? (
+        {filteredCoins.length > 0 ? (
           filteredCoins.map((coin) => (
             <CoinCard
               key={coin.id}
@@ -401,7 +391,7 @@ export const Dashboard: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {filteredCoins && filteredCoins.length > 0 ? (
+              {filteredCoins.length > 0 ? (
                 filteredCoins.map((coin) => (
                   <CoinRow
                     key={coin.id}
@@ -427,14 +417,10 @@ export const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      <Pagination
-        currentPage={page}
-        totalPages={totalPages}
-        onPageChange={(p) => {
-          setPage(p);
-          // Scroll to top on page change
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+      <LoadMoreButton
+        onLoadMore={handleLoadMore}
+        isLoading={isLoading || isFetching}
+        hasMore={hasMore}
       />
     </div>
   );

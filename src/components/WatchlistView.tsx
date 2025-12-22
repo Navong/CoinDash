@@ -171,11 +171,6 @@ export const WatchlistView = () => {
     }
   };
 
-  const item = {
-    hidden: { opacity: 0, y: 20 },
-    show: { opacity: 1, y: 0 }
-  };
-
   return (
     <div className="space-y-4 sm:space-y-6 pb-6">
       <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white px-1">Your Watchlist</h2>
