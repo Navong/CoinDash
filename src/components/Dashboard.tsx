@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, SignInButton } from '@clerk/clerk-react';
@@ -13,14 +13,15 @@ import { Star, TrendingUp, TrendingDown, Search, Zap, Globe, ChevronLeft, Chevro
 interface CoinRowProps {
   coin: Coin;
   watchlist: string[];
-  livePrice?: { price: number; changePercent: number };
   onWatchlistToggle: (e: React.MouseEvent, id: string) => void;
   onSelect: (id: string) => void;
   isSignedIn: boolean;
 }
 
 // Mobile Card Component
-const CoinCard: React.FC<CoinRowProps> = ({ coin, watchlist, livePrice, onWatchlistToggle, onSelect, isSignedIn }) => {
+const CoinCard: React.FC<CoinRowProps> = memo(({ coin, watchlist, onWatchlistToggle, onSelect, isSignedIn }) => {
+  // ✅ GOOD: Selector for specific coin
+  const livePrice = useStore(state => state.livePrices[coin.symbol.toLowerCase()]);
   const currentPrice = livePrice?.price || coin.current_price;
   const priceChange = livePrice?.changePercent || coin.price_change_percentage_24h;
   const isPositive = priceChange >= 0;
@@ -102,10 +103,15 @@ const CoinCard: React.FC<CoinRowProps> = ({ coin, watchlist, livePrice, onWatchl
       </div>
     </div>
   );
-};
+});
+
+CoinCard.displayName = 'CoinCard';
 
 // Desktop Table Row Component
-const CoinRow: React.FC<CoinRowProps> = ({ coin, watchlist, livePrice, onWatchlistToggle, onSelect, isSignedIn }) => {
+// ✅ GOOD: Memoized component
+const CoinRow: React.FC<CoinRowProps> = memo(({ coin, watchlist, onWatchlistToggle, onSelect, isSignedIn }) => {
+  // ✅ GOOD: Selector for specific coin
+  const livePrice = useStore(state => state.livePrices[coin.symbol.toLowerCase()]);
   const currentPrice = livePrice?.price || coin.current_price;
   const priceChange = livePrice?.changePercent || coin.price_change_percentage_24h;
 
@@ -199,7 +205,9 @@ const CoinRow: React.FC<CoinRowProps> = ({ coin, watchlist, livePrice, onWatchli
       </td>
     </tr>
   );
-};
+});
+
+CoinRow.displayName = 'CoinRow';
 
 interface PaginationProps {
   currentPage: number;
@@ -283,7 +291,7 @@ export const Dashboard: React.FC = () => {
   const totalPages = 133; // Approx 2000 / 15
 
   const { isSignedIn } = useAuth();
-  const { watchlist, addToWatchlist, removeFromWatchlist, livePrices } = useStore();
+  const { watchlist, addToWatchlist, removeFromWatchlist } = useStore();
 
   const { data: coins, isLoading, isError } = useQuery<Coin[]>({
     queryKey: ['coins', page],
@@ -363,7 +371,6 @@ export const Dashboard: React.FC = () => {
             <CoinCard
               key={coin.id}
               coin={coin}
-              livePrice={livePrices[coin.symbol.toLowerCase()]}
               watchlist={watchlist}
               onWatchlistToggle={handleWatchlistToggle}
               onSelect={(id) => navigate(`/coin/${id}`)}
@@ -399,7 +406,6 @@ export const Dashboard: React.FC = () => {
                   <CoinRow
                     key={coin.id}
                     coin={coin}
-                    livePrice={livePrices[coin.symbol.toLowerCase()]}
                     watchlist={watchlist}
                     onWatchlistToggle={handleWatchlistToggle}
                     onSelect={(id) => navigate(`/coin/${id}`)}

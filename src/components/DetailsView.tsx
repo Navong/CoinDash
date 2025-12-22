@@ -14,7 +14,6 @@ import { DescriptionSection } from './DescriptionSection';
 export const DetailsView = () => {
   const { coinId } = useParams<{ coinId: string }>();
   const navigate = useNavigate();
-  const { livePrices } = useStore();
 
   // Refactor: Fetch the specific coin details instead of relying on the page 1 list.
   // This fixes the bug where coins from page 2+ weren't found in DetailsView.
@@ -29,6 +28,9 @@ export const DetailsView = () => {
   });
 
   const coin = coinData?.[0];
+
+  // ✅ GOOD: Selector for specific coin
+  const livePrice = useStore(state => coin ? state.livePrices[coin.symbol.toLowerCase()] : undefined);
 
   // Fetch initial 5 news items
   const { data: initialNews, isLoading: isNewsLoading } = useQuery({
@@ -62,9 +64,8 @@ export const DetailsView = () => {
     </div>
   );
 
-  const liveData = livePrices[coin.symbol.toLowerCase()];
-  const currentPrice = liveData?.price || coin.current_price;
-  const priceChange = liveData?.changePercent || coin.price_change_percentage_24h;
+  const currentPrice = livePrice?.price || coin.current_price;
+  const priceChange = livePrice?.changePercent || coin.price_change_percentage_24h;
   const isPositive = priceChange >= 0;
 
   return (
@@ -94,7 +95,7 @@ export const DetailsView = () => {
                   <Trophy className="w-3.5 h-3.5 text-yellow-500" />
                   MKT Rank #{coin.market_cap_rank || 'N/A'}
                 </span>
-                {liveData && (
+                {livePrice && (
                   <span className="inline-flex items-center text-[10px] font-bold text-green-500 bg-green-500/10 px-2 py-1 rounded-md uppercase tracking-widest">
                     <span className="w-1.5 h-1.5 bg-green-500 rounded-full mr-1.5 animate-pulse" /> Live Feed
                   </span>

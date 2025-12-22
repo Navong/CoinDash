@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -185,9 +185,82 @@ const AddAssetModal = ({ isOpen, onClose }: { isOpen: boolean, onClose: () => vo
     );
 };
 
+// ✅ GOOD: Memoized component for portfolio items
+const PortfolioItemRow = memo(({ item, coin, onNavigate, onRemove }: {
+    item: { coinId: string; amount: number; avgBuyPrice: number };
+    coin?: { id: string; name: string; symbol: string; image: string; current_price: number; market_cap: number };
+    onNavigate: (id: string) => void;
+    onRemove: (id: string) => void;
+}) => {
+    // ✅ GOOD: Selector for specific coin
+    const livePrice = coin ? useStore(state => state.livePrices[coin.symbol.toLowerCase()]) : undefined;
+    const currentPrice = livePrice?.price || coin?.current_price || 0;
+    const currentValue = item.amount * currentPrice;
+    const totalCost = item.amount * item.avgBuyPrice;
+    const profitLoss = currentValue - totalCost;
+    const profitLossPercent = totalCost > 0 ? (profitLoss / totalCost) * 100 : 0;
+
+    return (
+        <tr className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+            <td className="px-6 py-4 whitespace-nowrap cursor-pointer" onClick={() => onNavigate(item.coinId)}>
+                <div className="flex items-center">
+                    <div className="flex-shrink-0 h-10 w-10">
+                        {coin ? (
+                            <CoinImage coinId={coin.id} src={coin.image} alt={coin.name} className="h-10 w-10 rounded-full" />
+                        ) : (
+                            <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-gray-700" />
+                        )}
+                    </div>
+                    <div className="ml-4">
+                        <div className="text-sm font-medium text-gray-900 dark:text-white">
+                            {coin?.name || 'Loading...'}
+                        </div>
+                        <div className="text-sm text-gray-500 uppercase">{coin?.symbol}</div>
+                    </div>
+                </div>
+            </td>
+            <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-900 dark:text-white">
+                ${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 })}
+            </td>
+            <td className="px-6 py-4 whitespace-nowrap text-right">
+                <div className="text-sm font-medium text-gray-900 dark:text-white">
+                    ${currentValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+            </td>
+            <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500 dark:text-gray-400">
+                {item.amount.toLocaleString()} {coin?.symbol.toUpperCase()}
+            </td>
+            <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500 dark:text-gray-400">
+                ${item.avgBuyPrice.toLocaleString()}
+            </td>
+            <td className="px-6 py-4 whitespace-nowrap text-right">
+                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${profitLoss >= 0
+                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                    : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+                    }`}>
+                    {profitLoss >= 0 ? '+' : ''}${profitLoss.toLocaleString(undefined, { maximumFractionDigits: 2 })} ({profitLossPercent.toFixed(2)}%)
+                </span>
+            </td>
+            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                <button
+                    onClick={() => onRemove(item.coinId)}
+                    className="text-gray-400 hover:text-red-500 transition-colors p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20"
+                    title="Remove Asset"
+                >
+                    <Trash2 size={18} />
+                </button>
+            </td>
+        </tr>
+    );
+});
+
+PortfolioItemRow.displayName = 'PortfolioItemRow';
+
 export const Portfolio = () => {
     const navigate = useNavigate();
-    const { portfolio, removeFromPortfolio, livePrices } = useStore();
+    const { portfolio, removeFromPortfolio } = useStore();
+    // ✅ GOOD: Selector for all live prices (needed for totals calculation)
+    const livePrices = useStore(state => state.livePrices);
     const { isSignedIn } = useAuth();
     const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -200,11 +273,11 @@ export const Portfolio = () => {
         gcTime: 1000 * 60 * 30, // Keep in memory for 30 minutes
     });
 
-    // Calculate totals
+    // Calculate totals with live prices
     const portfolioWithData = portfolio.map(item => {
         const coin = coinsData?.find(c => c.id === item.coinId);
-
-        // Check if we have live data
+        
+        // ✅ GOOD: Use live price if available, fallback to coin price
         const liveData = coin ? livePrices[coin.symbol.toLowerCase()] : null;
         const currentPrice = liveData?.price || coin?.current_price || 0;
 
@@ -487,56 +560,13 @@ export const Portfolio = () => {
                         </thead>
                         <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                             {portfolioWithData.map((item) => (
-                                <tr key={item.coinId} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                                    <td className="px-6 py-4 whitespace-nowrap cursor-pointer" onClick={() => navigate(`/coin/${item.coinId}`)}>
-                                        <div className="flex items-center">
-                                            <div className="flex-shrink-0 h-10 w-10">
-                                                {item.coin ? (
-                                                    <CoinImage coinId={item.coin.id} src={item.coin.image} alt={item.coin.name} className="h-10 w-10 rounded-full" />
-                                                ) : (
-                                                    <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-gray-700" />
-                                                )}
-                                            </div>
-                                            <div className="ml-4">
-                                                <div className="text-sm font-medium text-gray-900 dark:text-white">
-                                                    {item.coin?.name || 'Loading...'}
-                                                </div>
-                                                <div className="text-sm text-gray-500 uppercase">{item.coin?.symbol}</div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-900 dark:text-white">
-                                        ${item.currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 })}
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                                        <div className="text-sm font-medium text-gray-900 dark:text-white">
-                                            ${item.currentValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500 dark:text-gray-400">
-                                        {item.amount.toLocaleString()} {item.coin?.symbol.toUpperCase()}
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500 dark:text-gray-400">
-                                        ${item.avgBuyPrice.toLocaleString()}
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${item.profitLoss >= 0
-                                            ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                                            : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
-                                            }`}>
-                                            {item.profitLoss >= 0 ? '+' : ''}${item.profitLoss.toLocaleString(undefined, { maximumFractionDigits: 2 })} ({item.profitLossPercent.toFixed(2)}%)
-                                        </span>
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                        <button
-                                            onClick={() => removeFromPortfolio(item.coinId)}
-                                            className="text-gray-400 hover:text-red-500 transition-colors p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20"
-                                            title="Remove Asset"
-                                        >
-                                            <Trash2 size={18} />
-                                        </button>
-                                    </td>
-                                </tr>
+                                <PortfolioItemRow
+                                    key={item.coinId}
+                                    item={item}
+                                    coin={item.coin}
+                                    onNavigate={(id) => navigate(`/coin/${id}`)}
+                                    onRemove={removeFromPortfolio}
+                                />
                             ))}
                         </tbody>
                     </table>

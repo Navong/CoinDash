@@ -7,10 +7,62 @@ import { useStore } from '../store/useStore';
 import { fetchCoinsByIds } from '../api/cryptoApi';
 import { CoinImage } from './CoinImage';
 import { Star as StarIcon, Activity, BarChart3, TrendingUp, TrendingDown, Zap } from 'lucide-react';
+import { memo } from 'react';
+
+interface WatchlistCoinCardProps {
+  coin: { id: string; name: string; symbol: string; image: string; current_price: number; price_change_percentage_24h: number; market_cap: number };
+  onNavigate: (id: string) => void;
+}
+
+// ✅ GOOD: Memoized component with selector
+const WatchlistCoinCard = memo(({ coin, onNavigate }: WatchlistCoinCardProps) => {
+  // ✅ GOOD: Selector for specific coin
+  const livePrice = useStore(state => state.livePrices[coin.symbol.toLowerCase()]);
+  const currentPrice = livePrice?.price || coin.current_price;
+  const change = livePrice?.changePercent || coin.price_change_percentage_24h;
+
+  return (
+    <motion.div
+      variants={{ hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } }}
+      onClick={() => onNavigate(coin.id)}
+      whileHover={{ y: -5, transition: { duration: 0.2 } }}
+      className="bg-white dark:bg-[#0f111a] p-4 sm:p-5 md:p-6 rounded-xl sm:rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm hover:shadow-lg hover:border-indigo-200 dark:hover:border-indigo-900 transition-all cursor-pointer active:scale-[0.98]"
+    >
+      <div className="flex justify-between items-start mb-3 sm:mb-4">
+        <div className="flex items-center min-w-0 flex-1">
+          <CoinImage coinId={coin.id} src={coin.image} alt={coin.name} className="w-9 h-9 sm:w-10 sm:h-10 rounded-full mr-2 sm:mr-3 shadow-sm bg-white p-0.5 flex-shrink-0" />
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white flex items-center gap-1.5 sm:gap-2 truncate">
+              <span className="truncate">{coin.name}</span>
+              {livePrice && <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse flex-shrink-0"></span>}
+            </h3>
+            <span className="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-widest">{coin.symbol}</span>
+          </div>
+        </div>
+        <span className={`inline-flex items-center px-2 py-1 rounded-md text-[10px] sm:text-xs font-bold flex-shrink-0 ml-2 ${change >= 0 ? 'bg-green-100/50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-red-100/50 text-red-700 dark:bg-red-900/20 dark:text-red-400'}`}>
+          {change >= 0 ? <TrendingUp size={10} className="sm:w-3 sm:h-3 mr-0.5 sm:mr-1" /> : <TrendingDown size={10} className="sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />}
+          {Math.abs(change).toFixed(2)}%
+        </span>
+      </div>
+      <div className="flex justify-between items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Price</p>
+          <p className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white font-mono tracking-tight truncate">${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}</p>
+        </div>
+        <div className="text-right flex-shrink-0">
+          <p className="text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Market Cap</p>
+          <p className="text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-300 tracking-tight">${(coin.market_cap / 1_000_000_000).toFixed(2)}B</p>
+        </div>
+      </div>
+    </motion.div>
+  );
+});
+
+WatchlistCoinCard.displayName = 'WatchlistCoinCard';
 
 export const WatchlistView = () => {
   const navigate = useNavigate();
-  const { watchlist, livePrices } = useStore();
+  const { watchlist } = useStore();
   const { isSignedIn } = useAuth();
 
   const { data: watchedCoins, isLoading } = useQuery({
@@ -133,48 +185,13 @@ export const WatchlistView = () => {
         animate="show"
         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-6"
       >
-        {watchedCoins?.map(coin => {
-          const liveData = livePrices[coin.symbol.toLowerCase()];
-          const currentPrice = liveData?.price || coin.current_price;
-          const change = liveData?.changePercent || coin.price_change_percentage_24h;
-
-          return (
-            <motion.div
-              key={coin.id}
-              variants={item}
-              onClick={() => navigate(`/coin/${coin.id}`)}
-              whileHover={{ y: -5, transition: { duration: 0.2 } }}
-              className="bg-white dark:bg-[#0f111a] p-4 sm:p-5 md:p-6 rounded-xl sm:rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm hover:shadow-lg hover:border-indigo-200 dark:hover:border-indigo-900 transition-all cursor-pointer active:scale-[0.98]"
-            >
-              <div className="flex justify-between items-start mb-3 sm:mb-4">
-                <div className="flex items-center min-w-0 flex-1">
-                  <CoinImage coinId={coin.id} src={coin.image} alt={coin.name} className="w-9 h-9 sm:w-10 sm:h-10 rounded-full mr-2 sm:mr-3 shadow-sm bg-white p-0.5 flex-shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white flex items-center gap-1.5 sm:gap-2 truncate">
-                      <span className="truncate">{coin.name}</span>
-                      {liveData && <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse flex-shrink-0"></span>}
-                    </h3>
-                    <span className="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-widest">{coin.symbol}</span>
-                  </div>
-                </div>
-                <span className={`inline-flex items-center px-2 py-1 rounded-md text-[10px] sm:text-xs font-bold flex-shrink-0 ml-2 ${change >= 0 ? 'bg-green-100/50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-red-100/50 text-red-700 dark:bg-red-900/20 dark:text-red-400'}`}>
-                  {change >= 0 ? <TrendingUp size={10} className="sm:w-3 sm:h-3 mr-0.5 sm:mr-1" /> : <TrendingDown size={10} className="sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />}
-                  {Math.abs(change).toFixed(2)}%
-                </span>
-              </div>
-              <div className="flex justify-between items-end gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Price</p>
-                  <p className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white font-mono tracking-tight truncate">${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}</p>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <p className="text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Market Cap</p>
-                  <p className="text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-300 tracking-tight">${(coin.market_cap / 1_000_000_000).toFixed(2)}B</p>
-                </div>
-              </div>
-            </motion.div>
-          );
-        })}
+        {watchedCoins?.map(coin => (
+          <WatchlistCoinCard
+            key={coin.id}
+            coin={coin}
+            onNavigate={(id) => navigate(`/coin/${id}`)}
+          />
+        ))}
       </motion.div>
     </div>
   );
