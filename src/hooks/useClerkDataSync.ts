@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback } from 'react';
-import { useAuth, useUser } from '@clerk/clerk-react';
+import { useAuth } from '@clerk/clerk-react';
 import { useStore } from '../store/useStore';
 import { useClerkMetadataSync } from '../utils/clerkMetadata';
 
@@ -8,8 +8,7 @@ import { useClerkMetadataSync } from '../utils/clerkMetadata';
  * Loads data on mount and syncs changes to Clerk
  */
 export const useClerkDataSync = () => {
-  const { isSignedIn, isLoaded } = useAuth();
-  const { user } = useUser();
+  const { isSignedIn, isLoaded, userId } = useAuth();
   const { loadWatchlist, loadPortfolio, saveWatchlist, savePortfolio, isReady } = useClerkMetadataSync();
   const { _setWatchlist, _setPortfolio, _enableClerkSync, _disableClerkSync, watchlist, portfolio } = useStore();
 
@@ -47,13 +46,13 @@ export const useClerkDataSync = () => {
 
   // Load data from Clerk when user signs in
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || !isReady || !user) return;
+    if (!isLoaded || !isSignedIn || !isReady || !userId) return;
 
     // Only load if user changed or we haven't loaded yet
-    if (lastUserIdRef.current === user.id && hasLoadedRef.current) return;
+    if (lastUserIdRef.current === userId && hasLoadedRef.current) return;
 
     isLoadingRef.current = true;
-    lastUserIdRef.current = user.id;
+    lastUserIdRef.current = userId;
 
     // Load watchlist and portfolio from Clerk
     Promise.all([
@@ -75,7 +74,7 @@ export const useClerkDataSync = () => {
       saveWatchlist: handleSaveWatchlist,
       savePortfolio: handleSavePortfolio,
     });
-  }, [isSignedIn, isLoaded, isReady, user?.id, loadWatchlist, loadPortfolio, _setWatchlist, _setPortfolio, _enableClerkSync, handleSaveWatchlist, handleSavePortfolio]);
+  }, [isSignedIn, isLoaded, isReady, userId, loadWatchlist, loadPortfolio, _setWatchlist, _setPortfolio, _enableClerkSync, handleSaveWatchlist, handleSavePortfolio]);
 
   // Sync current state to Clerk when data changes (debounced)
   useEffect(() => {

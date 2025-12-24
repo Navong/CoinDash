@@ -94,8 +94,12 @@ pnpm install
 
 # configure env
 cp .env.example .env
-# edit .env and set your Clerk key
+# edit .env and set your keys
 # VITE_CLERK_PUBLISHABLE_KEY=pk_test_...
+# VITE_COINGECKO_API_KEY=CG-... (optional, for higher rate limits)
+#
+# ⚠️ SECURITY NOTE: API keys in client-side apps are visible in browser network tab.
+# For production, use a backend proxy to hide the API key.
 
 # run dev server
 pnpm dev

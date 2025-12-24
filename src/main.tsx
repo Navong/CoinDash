@@ -1,6 +1,6 @@
-import { StrictMode } from 'react';
+import React, { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ClerkProvider } from '@clerk/clerk-react';
 import { cleanExpiredCache } from './utils/coinCache';
@@ -13,6 +13,22 @@ const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 if (!clerkPubKey) {
   console.warn('VITE_CLERK_PUBLISHABLE_KEY is not set. Authentication will not work.');
 }
+
+// Component to wrap ClerkProvider with router navigation
+// This ensures Clerk can properly navigate using React Router
+const ClerkProviderWithRouter = ({ children }: { children: React.ReactNode }) => {
+  const navigate = useNavigate();
+  
+  return (
+    <ClerkProvider
+      publishableKey={clerkPubKey || ''}
+      routerPush={(to) => navigate(to)}
+      routerReplace={(to) => navigate(to, { replace: true })}
+    >
+      {children}
+    </ClerkProvider>
+  );
+};
 
 /**
  * Configured QueryClient with optimized caching defaults
@@ -46,12 +62,12 @@ cleanExpiredCache();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ClerkProvider publishableKey={clerkPubKey || ''}>
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
+    <BrowserRouter>
+      <ClerkProviderWithRouter>
+        <QueryClientProvider client={queryClient}>
           <App />
-        </BrowserRouter>
-      </QueryClientProvider>
-    </ClerkProvider>
+        </QueryClientProvider>
+      </ClerkProviderWithRouter>
+    </BrowserRouter>
   </StrictMode>,
 );

@@ -3,13 +3,60 @@ import { getCachedCoins, setCachedCoins, getCachedPage, setCachedPage } from '..
 
 const BASE_URL = 'https://api.coingecko.com/api/v3';
 
+// CoinGecko API key from environment variable
+// Documentation: https://docs.coingecko.com/v3.0.1/reference/authentication
+// 
+// ⚠️ SECURITY WARNING: In client-side applications, API keys are always visible in:
+// - Browser network tab
+// - Browser history
+// - Server logs (if requests pass through proxies)
+// - Referrer headers
+//
+// For production applications, consider:
+// 1. Using a backend proxy to hide the API key
+// 2. Using CoinGecko's API key restrictions (if available)
+// 3. Monitoring API usage for abuse
+// 4. Using Demo API keys only for development/testing
+//
+// CoinGecko Demo API keys are designed for development use.
+// For production, use a backend service to proxy requests.
+const COINGECKO_API_KEY = typeof window !== 'undefined'
+    ? import.meta.env.VITE_COINGECKO_API_KEY
+    : undefined;
+
+// Helper to add API key to URL as query parameter
+// Using query parameter method to avoid CORS preflight issues in browser
+// Documentation: https://docs.coingecko.com/v3.0.1/reference/authentication
+//
+// Note: This exposes the API key in the URL. For production, use a backend proxy.
+const addApiKeyToUrl = (url: string): string => {
+    if (!COINGECKO_API_KEY) {
+        return url;
+    }
+
+    // Add API key as query parameter (works better for browser-based apps)
+    // Alternative: header method `x-cg-demo-api-key` can cause CORS preflight issues
+    // ⚠️ Security: API key will be visible in browser network tab and URLs
+    const separator = url.includes('?') ? '&' : '?';
+    return `${url}${separator}x_cg_demo_api_key=${COINGECKO_API_KEY}`;
+};
+
 // Helper to handle API errors (CoinGecko rate limits are strict)
+// Automatically includes API key authentication via query parameter
 const fetchWithRetry = async (url: string, retries = 3): Promise<any> => {
     try {
-        const response = await fetch(url);
+        // Add API key to URL (query parameter method avoids CORS preflight)
+        const authenticatedUrl = addApiKeyToUrl(url);
+
+        const response = await fetch(authenticatedUrl, {
+            method: 'GET',
+            // Don't set custom headers to avoid CORS preflight issues
+            // API key is in URL query parameter instead
+        });
+
         if (!response.ok) {
             if (response.status === 429 && retries > 0) {
-                // Simple backoff
+                // Simple backoff for rate limit errors
                 await new Promise(res => setTimeout(res, 2000));
                 return fetchWithRetry(url, retries - 1);
             }

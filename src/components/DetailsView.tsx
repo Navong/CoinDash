@@ -1,7 +1,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ArrowUpRight, ArrowDownRight, Trophy, BarChart3, DollarSign, Activity, Globe } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ArrowDownRight, Trophy, BarChart3, DollarSign, Activity, Globe, Star } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { fetchCoinsByIds, fetchCoinNews, fetchCoinDescription } from '../api/cryptoApi';
 import { CoinChart } from './CoinChart';
@@ -10,10 +10,14 @@ import { Button } from './Button';
 import { StatRow } from './StatRow';
 import { NewsFeed } from './NewsFeed';
 import { DescriptionSection } from './DescriptionSection';
+import { useAuth, SignInButton } from '@clerk/clerk-react';
+import { clerkAppearance } from '../config/clerkAppearance';
 
 export const DetailsView = () => {
   const { coinId } = useParams<{ coinId: string }>();
   const navigate = useNavigate();
+  const { watchlist, addToWatchlist, removeFromWatchlist } = useStore();
+  const { isSignedIn } = useAuth();
 
   // Refactor: Fetch the specific coin details instead of relying on the page 1 list.
   // This fixes the bug where coins from page 2+ weren't found in DetailsView.
@@ -28,9 +32,22 @@ export const DetailsView = () => {
   });
 
   const coin = coinData?.[0];
+  const isInWatchlist = coin ? watchlist.includes(coin.id) : false;
 
   // ✅ GOOD: Selector for specific coin
   const livePrice = useStore(state => coin ? state.livePrices[coin.symbol.toLowerCase()] : undefined);
+
+  const handleWatchlistToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!isSignedIn || !coin) {
+      return;
+    }
+    if (isInWatchlist) {
+      removeFromWatchlist(coin.id);
+    } else {
+      addToWatchlist(coin.id);
+    }
+  };
 
   // Fetch initial 5 news items
   const { data: initialNews, isLoading: isNewsLoading } = useQuery({
@@ -89,6 +106,29 @@ export const DetailsView = () => {
               <div className="flex items-center gap-2 sm:gap-3 mb-2 flex-wrap">
                 <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tighter">{coin.name}</h1>
                 <span className="px-2 py-0.5 rounded-lg text-xs font-black bg-indigo-500 text-white uppercase tracking-widest">{coin.symbol}</span>
+                {isSignedIn ? (
+                  <button
+                    onClick={handleWatchlistToggle}
+                    className="text-gray-400 hover:text-yellow-500 dark:hover:text-yellow-400 focus:outline-none transition-colors p-1"
+                    title={isInWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
+                  >
+                    <Star
+                      className={`h-5 w-5 sm:h-6 sm:w-6 transition-all ${isInWatchlist
+                        ? 'fill-yellow-500 text-yellow-500 dark:fill-yellow-400 dark:text-yellow-400'
+                        : ''
+                        }`}
+                    />
+                  </button>
+                ) : (
+                  <SignInButton mode="modal" appearance={clerkAppearance}>
+                    <button
+                      className="text-gray-300 dark:text-gray-600 hover:text-gray-400 dark:hover:text-gray-500 focus:outline-none transition-colors p-1"
+                      title="Sign in to add to watchlist"
+                    >
+                      <Star className="h-5 w-5 sm:h-6 sm:w-6" />
+                    </button>
+                  </SignInButton>
+                )}
               </div>
               <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
                 <span className="text-xs font-bold text-gray-400 flex items-center gap-1.5 uppercase tracking-widest">

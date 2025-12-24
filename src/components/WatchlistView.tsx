@@ -12,10 +12,11 @@ import { memo } from 'react';
 interface WatchlistCoinCardProps {
   coin: { id: string; name: string; symbol: string; image: string; current_price: number; price_change_percentage_24h: number; market_cap: number };
   onNavigate: (id: string) => void;
+  onRemove: (e: React.MouseEvent, id: string) => void;
 }
 
 // ✅ GOOD: Memoized component with selector
-const WatchlistCoinCard = memo(({ coin, onNavigate }: WatchlistCoinCardProps) => {
+const WatchlistCoinCard = memo(({ coin, onNavigate, onRemove }: WatchlistCoinCardProps) => {
   // ✅ GOOD: Selector for specific coin
   const livePrice = useStore(state => state.livePrices[coin.symbol.toLowerCase()]);
   const currentPrice = livePrice?.price || coin.current_price;
@@ -39,10 +40,19 @@ const WatchlistCoinCard = memo(({ coin, onNavigate }: WatchlistCoinCardProps) =>
             <span className="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-widest">{coin.symbol}</span>
           </div>
         </div>
-        <span className={`inline-flex items-center px-2 py-1 rounded-md text-[10px] sm:text-xs font-bold flex-shrink-0 ml-2 ${change >= 0 ? 'bg-green-100/50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-red-100/50 text-red-700 dark:bg-red-900/20 dark:text-red-400'}`}>
-          {change >= 0 ? <TrendingUp size={10} className="sm:w-3 sm:h-3 mr-0.5 sm:mr-1" /> : <TrendingDown size={10} className="sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />}
-          {Math.abs(change).toFixed(2)}%
-        </span>
+        <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+          <button
+            onClick={(e) => onRemove(e, coin.id)}
+            className="text-yellow-500 hover:text-yellow-600 dark:text-yellow-400 dark:hover:text-yellow-300 focus:outline-none transition-colors p-1"
+            title="Remove from watchlist"
+          >
+            <StarIcon className="h-5 w-5 sm:h-6 sm:w-6 fill-yellow-500 dark:fill-yellow-400" />
+          </button>
+          <span className={`inline-flex items-center px-2 py-1 rounded-md text-[10px] sm:text-xs font-bold ${change >= 0 ? 'bg-green-100/50 text-green-700 dark:bg-green-900/20 dark:text-green-400' : 'bg-red-100/50 text-red-700 dark:bg-red-900/20 dark:text-red-400'}`}>
+            {change >= 0 ? <TrendingUp size={10} className="sm:w-3 sm:h-3 mr-0.5 sm:mr-1" /> : <TrendingDown size={10} className="sm:w-3 sm:h-3 mr-0.5 sm:mr-1" />}
+            {Math.abs(change).toFixed(2)}%
+          </span>
+        </div>
       </div>
       <div className="flex justify-between items-end gap-2">
         <div className="min-w-0 flex-1">
@@ -62,8 +72,16 @@ WatchlistCoinCard.displayName = 'WatchlistCoinCard';
 
 export const WatchlistView = () => {
   const navigate = useNavigate();
-  const { watchlist } = useStore();
+  const { watchlist, removeFromWatchlist } = useStore();
   const { isSignedIn } = useAuth();
+
+  const handleRemoveFromWatchlist = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    if (!isSignedIn) {
+      return;
+    }
+    removeFromWatchlist(id);
+  };
 
   const { data: watchedCoins, isLoading } = useQuery({
     queryKey: ['watchedCoins', watchlist],
@@ -185,6 +203,7 @@ export const WatchlistView = () => {
             key={coin.id}
             coin={coin}
             onNavigate={(id) => navigate(`/coin/${id}`)}
+            onRemove={handleRemoveFromWatchlist}
           />
         ))}
       </motion.div>
