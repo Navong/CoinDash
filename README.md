@@ -1,182 +1,138 @@
-## Crypto Dashboard (CoinDash)
+# CoinDash - Crypto Dashboard
 
-A production-ready cryptocurrency analytics dashboard built with **React 19**, **TypeScript**, and **Vite**, focused on **real-time market intelligence, performance, and reliability**.
+A real-time cryptocurrency analytics dashboard built with React 19, TypeScript, and Vite.
 
-### Problem → Solution → Result
+## Features
 
-- **Problem**: Retail users had to juggle multiple exchanges and data sources to track prices, P&L, and news, often with **slow UI, rate-limited APIs, and no persistence across sessions**.
-- **Solution**: Built a **single-page market terminal** that combines CoinGecko, Binance WebSocket streams, and CryptoCompare news with:
-  - LocalStorage + TanStack Query caching to **cut redundant API calls**.
-  - WebSocket-driven live prices stored in a global Zustand store.
-  - Clerk-backed metadata so watchlists/portfolios **follow the user across devices**.
-  - Docker + nginx + basic rate-limiting and Cloudflare tunnel integration for safe internet exposure.
-- **Result (typical)**:
-  - Per-user external API calls **reduced by ~60–80%** via page/coin caching.
-  - Per-page navigation latency feels **instant after first load** due to aggressive caching and prefetching.
-  - Session timeouts and DDoS protections reduce attack surface for always-on public endpoints.
+- **Real-time Market Data**: Live prices via Binance WebSocket + CoinGecko API
+- **Watchlist & Portfolio**: User-specific watchlists and portfolio tracking with P&L calculations
+- **Coin Details**: Price charts, news feed, and market statistics
+- **Authentication**: Clerk-powered auth with session timeout protection
+- **Performance**: Aggressive caching (localStorage + TanStack Query) reduces API calls by 60-80%
 
----
+## Tech Stack
 
-## Architecture
+- **Frontend**: React 19, TypeScript, Vite
+- **State**: Zustand
+- **Data**: TanStack Query, Binance WebSocket, CoinGecko API
+- **Auth**: Clerk
+- **Styling**: Tailwind CSS, Framer Motion
+- **Charts**: Recharts
 
-- **Frontend**: React 19 + TypeScript + Vite
-- **Routing**: React Router (`/`, `/coin/:coinId`, `/watchlist`, `/portfolio`, auth routes)
-- **State Management**: Zustand store for theme, watchlist, portfolio, live prices
-- **Data Fetching / Caching**: TanStack Query + custom `coinCache` (localStorage)
-- **Auth & User Data**: Clerk (watchlist & portfolio stored as user metadata)
-- **Realtime**: Binance WebSocket mini-ticker stream → normalized into `livePrices` in the store
-- **Charts**: Recharts (`CoinChart`)
-- **Styling & Motion**: Tailwind CSS + Framer Motion
-- **Runtime**: Dockerized nginx static serving with SPA routing and cache headers
-
----
-
-## Key Capabilities (Condensed)
-
-- **Market Intelligence**: Market overview with cached CoinGecko data and WebSocket-enriched live prices.
-- **Watchlist**: Authenticated, user-specific watchlist synced to Clerk metadata.
-- **Portfolio / Strategy Vault**: Holdings with **weighted-average P&L** and market stats.
-- **Coin Details**: Dedicated `/coin/:coinId` view with:
-  - Live price & 24h performance
-  - High/low, ATH/ATL, volume, market cap
-  - News feed filtered and ranked by symbol relevance
-  - Fundamental description (CoinGecko) with smart truncation
-- **UX**: Dark mode, mobile-responsive layout, animated transitions.
-
----
-
-## Performance & Caching Strategy
-
-- **Coin data cache (`src/utils/coinCache.ts`)**
-  - LocalStorage-backed cache with TTL, LRU-style eviction, and separate **page-level and coin-level caches**.
-  - Limits cache size (coins/pages) to avoid localStorage bloat; cleans expired items on startup (`cleanExpiredCache`).
-- **TanStack Query config (`src/main.tsx`)**
-  - `staleTime: 5 min`, `gcTime: 30 min`, disabled refetch on focus/reconnect.
-  - Exponential backoff retries (max 30s) for robustness under flaky networks.
-- **API Fallbacks (`src/api/cryptoApi.ts`)**
-  - Binance history with **CoinGecko fallback** when symbols/markets are missing or quota-limited.
-  - News fetched in bulk then filtered client-side to reduce over-fetching.
-- **Resulting behavior**: Under typical browsing (dashboard → details → back), API utilization stays low while the UI feels local.
-
----
-
-## Reliability, Security & DDoS Hardening
-
-- **Authentication & Session Safety**
-  - Clerk-powered auth wrapped in `ProtectedRoute`.
-  - `useSessionTimeout` hook enforces **auto-sign-out after inactivity** (default 15 minutes), wired to Clerk `signOut`.
-- **WebSocket Handling**
-  - `useBinanceWebSocket` subscribes to Binance mini-ticker stream, normalizes USDT pairs, and protects against malformed payloads with defensive parsing.
-- **DDoS & Rate Limiting (`nginx.conf`)**
-  - `limit_req_zone` + `limit_req` to cap requests per IP.
-  - `limit_conn_zone` + `limit_conn` to cap concurrent connections per IP.
-  - Static asset caching with long `expires` + `immutable` for JS/CSS/images; no-cache for HTML.
-- **Cloudflare Tunnel (optional but recommended)**
-  - Repository includes `scripts/cloudflare/setup-cloudflared-tunnel.sh` and README instructions to run behind Cloudflare:
-    - Offloads **L3/L7 DDoS mitigation and WAF** to Cloudflare.
-    - Keeps origin (Docker/nginx) simple and locked down.
-
----
-
-## Local Development
+## Quick Start
 
 ### Prerequisites
 
-- **Node.js 18+**
-- **pnpm**
-- **Clerk account** (for authentication-enabled flows)
+- Node.js 18+
+- pnpm
+- Clerk account
 
 ### Setup
 
 ```bash
-# install deps
+# Install dependencies
 pnpm install
 
-# configure env
+# Configure environment
 cp .env.example .env
-# edit .env and set your keys
+# Edit .env with your keys:
 # VITE_CLERK_PUBLISHABLE_KEY=pk_test_...
-# VITE_COINGECKO_API_KEY=CG-... (optional, for higher rate limits)
-#
-# ⚠️ SECURITY NOTE: API keys in client-side apps are visible in browser network tab.
-# For production, use a backend proxy to hide the API key.
+# VITE_COINGECKO_API_KEY=CG-... (optional)
 
-# run dev server
+# Run dev server
 pnpm dev
 ```
 
-App is available at `http://localhost:5173` (default Vite port).
+App runs at `http://localhost:5173`
 
----
-
-## Testing
-
-The project includes a **minimal but meaningful** test suite around core behavior:
-
-- **State & hooks**
-  - `useStore` (Zustand): watchlist updates, portfolio merge logic, and navigation state.
-  - `useSessionTimeout`: verifies that inactivity triggers Clerk `signOut` on timeout.
-  - `useBinanceWebSocket`: ensures WebSocket messages update `livePrices` in the store.
-- **Infrastructure & guards**
-  - `ProtectedRoute`: renders children only when `isSignedIn` is true.
-- **Caching utilities & API layer**
-  - `coinCache` unit tests for TTL, eviction, and page/coin reads.
-  - `cryptoApi` tests for image URL helper and basic API utilities.
-
-Run tests:
+## Scripts
 
 ```bash
-pnpm test
-# or with UI
-pnpm test:ui
+pnpm dev      # Development server
+pnpm build    # Production build
+pnpm test     # Run tests
+pnpm lint     # Lint code
 ```
 
----
+## Caching Strategy
 
-## Production Build & Deployment
-
-### Build
-
-```bash
-pnpm build
+```mermaid
+graph TD
+    Request[API Request]
+    CheckPageCache{Check Page Cache<br/>localStorage}
+    CheckCoinCache{Check Coin Cache<br/>localStorage}
+    
+    Request --> CheckPageCache
+    CheckPageCache -->|Hit| ReturnPage[Return Cached Page<br/>TTL: 5 min]
+    CheckPageCache -->|Miss| CheckCoinCache
+    
+    CheckCoinCache -->|Hit| ReturnCoins[Return Cached Coins<br/>TTL: 5 min]
+    CheckCoinCache -->|Miss| FetchAPI[Fetch from CoinGecko API]
+    
+    FetchAPI --> StorePage[Store Page Cache<br/>Max 500 items]
+    FetchAPI --> StoreCoins[Store Coin Cache<br/>Max 500 items]
+    
+    StorePage --> TanStackQuery[TanStack Query Cache<br/>staleTime: 5 min<br/>gcTime: 30 min]
+    StoreCoins --> TanStackQuery
+    ReturnPage --> TanStackQuery
+    ReturnCoins --> TanStackQuery
+    
+    TanStackQuery --> CheckExpiry{Check TTL}
+    CheckExpiry -->|Expired| EvictLRU[LRU Eviction<br/>Clean Expired Items]
+    CheckExpiry -->|Valid| ReturnData[Return to UI]
+    EvictLRU --> ReturnData
+    
+    style Request fill:#4A90E2
+    style FetchAPI fill:#FF6B6B
+    style TanStackQuery fill:#50C878
+    style ReturnData fill:#7B68EE
 ```
 
-### Docker + nginx
+## WebSocket Handling
 
-```bash
-# build and run
-docker-compose up -d --build
-
-# logs
-docker logs crypto-dashboard
-
-# stop
-docker-compose down
+```mermaid
+sequenceDiagram
+    participant App as React App
+    participant Hook as useBinanceWebSocket
+    participant WS as Binance WebSocket
+    participant Store as Zustand Store
+    participant UI as UI Components
+    
+    App->>Hook: Component Mount
+    Hook->>WS: Connect to wss://stream.binance.com:9443/ws/!miniTicker@arr
+    
+    Note over WS: Continuous Stream<br/>All Market Mini Tickers
+    
+    loop Every Message
+        WS->>Hook: Receive Ticker Array
+        Hook->>Hook: Filter USDT Pairs Only
+        Hook->>Hook: Normalize Symbol<br/>BTCUSDT → btc
+        Hook->>Hook: Parse Price Data<br/>close, open, high, low, volume
+        Hook->>Hook: Calculate 24h Change %
+        
+        alt Valid Data
+            Hook->>Store: updateLivePrices(updates)
+            Store->>UI: Trigger Re-render
+            UI->>UI: Display Live Prices
+        else Invalid Data
+            Hook->>Hook: Log Error & Skip
+        end
+    end
+    
+    App->>Hook: Component Unmount
+    Hook->>WS: Close Connection
+    
+    style WS fill:#50C878
+    style Store fill:#7B68EE
+    style UI fill:#4A90E2
 ```
 
-- Dockerfile uses a **multi-stage build** (Node → nginx) and serves static assets from `/usr/share/nginx/html`.
-- `nginx.conf` configures SPA routing (`try_files ... /index.html`), compression, caching, and basic rate limiting.
+## Project Structure
 
-### Cloudflare Tunnel (optional)
+- `src/App.tsx` - Main routes and layout
+- `src/store/useStore.ts` - Global state (Zustand)
+- `src/hooks/` - Custom hooks (WebSocket, session timeout, data sync)
+- `src/api/cryptoApi.ts` - API integrations
+- `src/utils/coinCache.ts` - Caching utilities
+- `src/components/` - UI components
 
-1. Install and authenticate `cloudflared`.
-2. Create a tunnel and update `scripts/cloudflare/setup-cloudflared-tunnel.sh` with your **tunnel UUID** and **hostname**.
-3. Run the setup script and point DNS via `cloudflared tunnel route dns`.
-
-This setup allows you to expose the dashboard publicly while keeping **origin ports closed** and relying on Cloudflare for TLS, WAF, and DDoS protection.
-
----
-
-## Folder Structure (src)
-
-- `src/App.tsx` – main UI composition, routes, and page shells
-- `src/main.tsx` – React root, Clerk, React Query config, and cache bootstrap
-- `src/store/useStore.ts` – global state (theme, watchlist, portfolio, live prices)
-- `src/hooks/useSessionTimeout.ts` – inactivity-based auto sign-out
-- `src/hooks/useBinanceWebSocket.ts` – Binance WS integration → `livePrices`
-- `src/hooks/useClerkDataSync.ts` – syncs Zustand state with Clerk metadata
-- `src/api/cryptoApi.ts` – CoinGecko/Binance/CryptoCompare integrations + fallbacks
-- `src/utils/coinCache.ts` – localStorage coin/page caching and stats
-- `src/components/*` – UI building blocks (`Dashboard`, `Portfolio`, `CoinChart`, `ProtectedRoute`, etc.)
-
-This README is written to highlight **problem-solving, performance, reliability, and security** rather than just listing features, so it can double as strong portfolio documentation.
