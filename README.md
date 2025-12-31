@@ -121,10 +121,6 @@ sequenceDiagram
     
     App->>Hook: Component Unmount
     Hook->>WS: Close Connection
-    
-    style WS fill:#50C878
-    style Store fill:#7B68EE
-    style UI fill:#4A90E2
 ```
 
 ## Project Structure
